@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplicación de Flujo de Personas y Seguimiento de Ubicación</title>
+    
+    
+    <style>
+        /* Estilos CSS */
+        body { font-family: Arial, sans-serif; margin: 20px; text-align: center; background-color: #f4f4f9; }
+        .container { max-width: 1200px; margin: 0 auto; display: flex; gap: 20px; text-align: left; }
+        .panel { flex: 1; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .panel h1, .panel h2 { text-align: center; color: #333; }
+        
+        .action-buttons { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+        /* Estilo para el botón de descarga */
+        .action-buttons button { padding: 15px 30px; font-size: 1.2em; color: white; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s; }
+        #descargar-todo-btn { background-color: #28a745; }
+        #descargar-todo-btn:hover { background-color: #1e7e34; }
+
+        /* Estilo para el botón de Limpiar */
+        #limpiar-todo-btn { background-color: #ffc107; color: #333; }
+        #limpiar-todo-btn:hover { background-color: #e0a800; }
+        
+        /* Estilo para el botón de registro único */
+        #btn-registro-universal { 
+            background-color: #8A2BE2; /* Azul Violeta */
+            padding: 15px 35px;
+            font-size: 1.4em;
+            margin: 20px 0;
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            transition: background-color 0.3s;
+            display: block; /* Asegura que el botón ocupe todo el ancho del contenedor central si es necesario */
+            margin-left: auto;
+            margin-right: auto;
+        }
+        #btn-registro-universal:hover { background-color: #6A1EAE; }
+        /* ESTILO CRONÓMETRO: Cuando el cronómetro está corriendo */
+        #btn-registro-universal.running { 
+             background-color: #dc3545; /* Rojo para indicar 'Detener y Registrar' */
+        }
+        #btn-registro-universal.running:hover { 
+             background-color: #c82333; 
+        }
+        
+        #contador-display { display: none; } 
+        /* Se oculta el grupo de inputs */
+        .input-group { display: none; }
+        
+        .botones button { padding: 12px 25px; font-size: 1.1em; margin: 5px; cursor: pointer; border: none; border-radius: 5px; transition: background-color 0.3s; color: white; }
+        
+        #registro-container h2 { border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 15px; color: #555; }
+        #registro-list { border: 1px solid #ddd; padding: 15px; max-height: 250px; overflow-y: auto; background-color: #fafafa; border-radius: 4px; }
+        .log-entry { margin-bottom: 8px; padding: 5px; border-bottom: 1px dotted #e0e0e0; font-size: 0.9em; display: flex; justify-content: space-between; align-items: center; }
+        .log-content { flex-grow: 1; }
+        .btn-eliminar { background-color: #dc3545; color: white; border: none; padding: 4px 8px; margin-left: 10px; cursor: pointer; border-radius: 3px; font-size: 0.8em; flex-shrink: 0; }
+        .btn-eliminar:hover { background-color: #c82333; }
+        
+        /* Contenedor de scroll para la tabla de ubicación */
+        #ubicacion-table-scroll {
+            max-height: 250px; 
+            overflow-y: auto; 
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-top: 15px;
+        }
+        
+        #recordsTable { width: 100%; border-collapse: collapse; }
+        #recordsTable th, #recordsTable td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        #recordsTable th { background-color: #f2f2f2; position: sticky; top: 0; z-index: 1; }
+        .delete-btn { background-color: #f44336; color: white; border: none; padding: 5px 10px; cursor: pointer; border-radius: 4px; }
+        .delete-btn:hover { background-color: #cc0000; }
+        
+        /* Estilo para los contadores */
+        .panel h2 span { font-size: 0.8em; font-weight: normal; color: #888; margin-left: 10px; }
+        
+        /* Estilo del Cronómetro */
+        #cronometro-container { 
+            margin: 20px auto; 
+            padding: 10px; /* Reducido */
+            background: #e9ecef; 
+            border-radius: 8px; 
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+            max-width: 250px; /* Limitado para que no sea tan grande */
+        }
+        #cronometro-display { 
+            font-size: 2.5em; /* Reducido de 3.5em a 2.5em */
+            font-weight: bold; 
+            color: #495057; 
+            margin-bottom: 5px; /* Reducido */
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+
+        /* Estilo para el nuevo contador unificado */
+        #registro-total-count {
+            margin: 10px auto 20px;
+            padding: 8px;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #333;
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+            max-width: 300px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 style="text-align: center;">Aplicación de Flujo de Personas y Seguimiento de Ubicación</h1>
+    
+    <div class="action-buttons">
+        <button id="descargar-todo-btn" onclick="descargarTodo()">💾 Descargar y Subir (Final de Recorrido)</button>
+        <button id="limpiar-todo-btn" onclick="limpiarTodo()">🧹 Limpiar Historial de Registros</button>
+    </div>
+    
+    <div id="cronometro-container">
+        <h2>⏱️ Tiempo de Parada</h2>
+        <div id="cronometro-display">00:00</div>
+    </div>
+    
+    <button id="btn-registro-universal" onclick="toggleRegistro()">Iniciar Parada</button>
+
+    <div id="registro-total-count">
+        Total de Paradas Registradas: 0
+    </div>
+
+    <div class="container">
+        
+        <div class="panel">
+            <h2>📊 Registro de Flujo por Lotes</h2> 
+            <p>Al presionar **Iniciar Parada**, el cronómetro inicia inmediatamente y se pide el número de ascensos y descensos. El botón cambia a **Registrar** para detener el cronómetro y guardar los datos.</p>
+
+            <div id="contador-display"></div> 
+
+            <div class="input-group">
+                <div class="input-item">
+                    <label for="ascensos">⬆️ Ascensos:</label>
+                    <select id="ascensos"></select>
+                </div>
+                <div class="input-item">
+                    <label for="descensos">⬇️ Descensos:</label>
+                    <select id="descensos"></select>
+                </div>
+            </div>
+
+            <div id="registro-container">
+                <h2>📜 Historial de Lotes Registrados</h2>
+                <div id="registro-list"></div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>📍 Seguimiento de Ubicación</h2>
+            
+            <p>La ubicación se registra automáticamente al presionar **Registrar (Detener Parada)** y se muestra en la tabla.</p>
+            
+            <hr>
+            
+            <h2>📜 Registros de Ubicación</h2>
+            
+            <div id="ubicacion-table-scroll">
+                <table id="recordsTable">
+                    <thead>
+                        <tr>
+                            <th>Hora</th>
+                            <th>Latitud</th>
+                            <th>Longitud</th>
+                            <th>Acciones</th> 
+                        </tr>
+                    </thead>
+                    <tbody id="recordsBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    
+    
+    <script>
+        // --- Variables de Lotes ---
+        let historialRegistros = []; 
+        const registroList = document.getElementById('registro-list');
+        const LINE_BREAK = '\n'; 
+        const MAX_SELECTION_VALUE = 30; 
+
+        // --- Variables de Ubicación ---
+        let locationRecords = []; 
+        const recordsBody = document.getElementById('recordsBody');
+        
+        // --- Variables para Contadores ---
+        const registroTotalCount = document.getElementById('registro-total-count'); 
+        
+        // --- Variables del Cronómetro ---
+        let startTime = 0;
+        let elapsedTime = 0;
+        let timerInterval = null;
+        let isRunning = false;
+        const cronometroDisplay = document.getElementById('cronometro-display');
+        const btnRegistroUniversal = document.getElementById('btn-registro-universal'); 
+        
+        // --- Variables para almacenar los valores de flujo al iniciar la parada ---
+        let currentAscensos = 0;
+        let currentDescensos = 0;
+
+        // URL DE REDIRECCIÓN A TU CARPETA DE DROPBOX
+        // **DEBES REEMPLAZAR ESTA CADENA** con el enlace real de la carpeta compartida de Dropbox.
+        const DRIVE_FOLDER_URL = 'https://www.dropbox.com/request/LQ7bLH4PzUBzHSVdOENH'; 
+        
+        // --- Funciones de Persistencia ---
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('historialRegistros', JSON.stringify(historialRegistros));
+                localStorage.setItem('locationRecords', JSON.stringify(locationRecords));
+                localStorage.setItem('elapsedTime', elapsedTime.toString()); 
+                localStorage.setItem('isRunning', isRunning.toString()); 
+                localStorage.setItem('currentAscensos', currentAscensos.toString()); 
+                localStorage.setItem('currentDescensos', currentDescensos.toString()); 
+                
+                localStorage.setItem('appInitialized', 'true');
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            const isInitialized = localStorage.getItem('appInitialized');
+
+            if (!isInitialized) {
+                historialRegistros = [];
+                locationRecords = [];
+                return;
+            }
+
+            try {
+                // Carga registros (Lotes y Ubicación)
+                const loadedLotes = localStorage.getItem('historialRegistros');
+                if (loadedLotes) { historialRegistros = JSON.parse(loadedLotes); } else { historialRegistros = []; }
+
+                const loadedLocations = localStorage.getItem('locationRecords');
+                if (loadedLocations) { locationRecords = JSON.parse(loadedLocations); } else { locationRecords = []; }
+                
+                // Carga estado del cronómetro
+                const loadedTime = localStorage.getItem('elapsedTime');
+                if (loadedTime) { elapsedTime = parseInt(loadedTime); }
+                
+                // Carga el flujo actual
+                const loadedAscensos = localStorage.getItem('currentAscensos');
+                if (loadedAscensos) { currentAscensos = parseInt(loadedAscensos); } else { currentAscensos = 0; }
+                
+                const loadedDescensos = localStorage.getItem('currentDescensos');
+                if (loadedDescensos) { currentDescensos = parseInt(loadedDescensos); } else { currentDescensos = 0; }
+                
+                const loadedIsRunning = localStorage.getItem('isRunning');
+                if (loadedIsRunning === 'true') {
+                    // Si estaba corriendo, lo reiniciamos
+                    isRunning = true;
+                    startTime = Date.now() - elapsedTime;
+                    timerInterval = setInterval(updateCronometro, 1000); 
+                    // Actualizar el botón de registro al estado 'running'
+                    btnRegistroUniversal.textContent = 'Registrar (Detener Parada)';
+                    btnRegistroUniversal.classList.add('running');
+                } else {
+                    // Si estaba detenido, forzamos el estado 'Iniciar'
+                    btnRegistroUniversal.textContent = 'Iniciar Parada';
+                    btnRegistroUniversal.classList.remove('running');
+                }
+                
+                updateCronometroDisplay();
+
+            } catch (e) {
+                console.error('Error cargando desde localStorage (datos corruptos):', e);
+                historialRegistros = [];
+                locationRecords = [];
+                elapsedTime = 0;
+            }
+        }
+        
+        function limpiarTodo(skipConfirm = false) {
+            if (!skipConfirm) { 
+                if (!confirm('ADVERTENCIA: ¿Está seguro de que desea eliminar TODO el historial de registros (Lotes y Ubicación)? Esta acción no se puede rehacer.')) {
+                    return;
+                }
+            }
+
+            historialRegistros = [];
+            locationRecords = [];
+            
+            currentAscensos = 0; 
+            currentDescensos = 0; 
+            
+            resetCronometro();
+
+            localStorage.clear();
+
+            renderLoteRecords();
+            renderLocationRecordsTable();
+            updateCounters(); 
+
+            alert('Historial de registros y datos persistentes limpiados exitosamente.');
+        }
+
+        // --- Funciones del Cronómetro ---
+        
+        function updateCronometroDisplay() {
+            // Convierte milisegundos a MM:SS
+            const totalSeconds = Math.floor(elapsedTime / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+
+            const format = (num) => num.toString().padStart(2, '0');
+            cronometroDisplay.textContent = `${format(minutes)}:${format(seconds)}`;
+        }
+
+        function updateCronometro() {
+            elapsedTime = Date.now() - startTime;
+            updateCronometroDisplay();
+            saveToLocalStorage();
+        }
+
+        /**
+         * Lanza el cronómetro inmediatamente y usa un único prompt para ambos valores.
+         */
+        function startCronometro() {
+             if (isRunning) return;
+             
+             // 1. INICIAR CRONÓMETRO INMEDIATAMENTE
+             isRunning = true;
+             startTime = Date.now() - elapsedTime;
+             timerInterval = setInterval(updateCronometro, 1000); 
+             btnRegistroUniversal.textContent = 'Registrar (Detener Parada)';
+             btnRegistroUniversal.classList.add('running');
+             saveToLocalStorage(); // Guarda el estado 'running' inmediatamente
+             
+             // 2. Preguntar por Ascensos y Descensos en un solo diálogo
+             const promptMessage = 'Ingresa los ascensos y descensos ordenado de la siguiente manera: # de ascensos,#de descensos. Ej: 5,3';
+             const input = prompt(promptMessage, `${currentAscensos},${currentDescensos}`);
+             
+             // Si el usuario presiona Cancelar (input === null)
+             if (input === null) {
+                 alert('Registro cancelado. Cronómetro detenido.');
+                 resetCronometro(); // Detener y resetear el cronómetro
+                 return;
+             }
+             
+             // 3. Parsear y Validar entradas
+             const parts = input.trim().split(',');
+             const ascensos = parseInt(parts[0]);
+             const descensos = parts.length > 1 ? parseInt(parts[1]) : NaN; 
+
+             if (parts.length !== 2 || isNaN(ascensos) || isNaN(descensos) || ascensos < 0 || descensos < 0) {
+                 alert('Entrada inválida. Asegúrate de ingresar dos números separados por coma (ej: 5,3). Cronómetro detenido.');
+                 resetCronometro(); // Detener y resetear el cronómetro
+                 return;
+             }
+             
+             // 4. Guardar los valores y continuar
+             currentAscensos = ascensos;
+             currentDescensos = descensos;
+             saveToLocalStorage();
+        }
+
+        function stopCronometro() {
+            if (isRunning) {
+                isRunning = false;
+                clearInterval(timerInterval);
+                // NOTA: El texto y la clase del botón se manejan en toggleRegistro o registroUniversal
+                saveToLocalStorage();
+            }
+        }
+        
+        function resetCronometro() {
+            stopCronometro();
+            elapsedTime = 0;
+            currentAscensos = 0; 
+            currentDescensos = 0; 
+            updateCronometroDisplay();
+            // Aseguramos que el botón vuelve al estado inicial
+            btnRegistroUniversal.textContent = 'Iniciar Parada';
+            btnRegistroUniversal.classList.remove('running');
+        }
+
+        function toggleRegistro() {
+            if (isRunning) {
+                // Si está corriendo -> Detener y Registrar
+                registroUniversal();
+            } else {
+                // Si está detenido -> Iniciar Parada (y pide los valores)
+                startCronometro();
+            }
+        }
+        
+        function getFormattedElapsedTime() {
+             // Retorna el tiempo en MM:SS
+             const totalSeconds = Math.floor(elapsedTime / 1000);
+             const minutes = Math.floor(totalSeconds / 60);
+             const seconds = totalSeconds % 60;
+             const format = (num) => num.toString().padStart(2, '0');
+             return `${format(minutes)}:${format(seconds)}`;
+        }
+        
+        // --- Funciones Comunes ---
+
+        function obtenerTimestamp() {
+            const now = new Date();
+            const horaMinutos = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            const iso = now.toISOString();
+            return { display: horaMinutos, unique: iso };
+        }
+        
+        function updateCounters() {
+            const totalCount = historialRegistros.length;
+            if (registroTotalCount) {
+                const textoRegistro = totalCount === 1 ? 'registro' : 'registros';
+                registroTotalCount.textContent = `Total de Paradas Registradas: ${totalCount} (${textoRegistro})`;
+            }
+            saveToLocalStorage(); 
+        }
+        
+        // La función startCronometroReboot() ya no es necesaria con esta nueva lógica.
+        
+        /**
+         * Función unificada para registrar Lote y Ubicación.
+         */
+        async function registroUniversal() {
+             
+             // 1. Mostrar cuadro de diálogo SIN detener el cronómetro.
+             const confirmacionMovimiento = confirm("Presiona aceptar si el bus se esta moviendo");
+
+             if (!confirmacionMovimiento) {
+                 // Si el usuario presiona Cancelar, el cronómetro SIGUE CORRIENDO 
+                 // y salimos de la función sin registrar nada.
+                 return;
+             }
+             
+             // 2. Si el usuario presiona ACEPTAR, detenemos el cronómetro AHORA y capturamos el tiempo.
+             stopCronometro();
+             const tiempoParada = getFormattedElapsedTime();
+             
+             // Desactivar el botón (cambia el texto temporalmente para indicar que está trabajando)
+            const originalText = btnRegistroUniversal.textContent;
+            btnRegistroUniversal.disabled = true;
+            btnRegistroUniversal.textContent = 'Registrando...';
+            
+            try {
+                // 3. Registrar Lote (usa los valores guardados en currentAscensos/Descensos)
+                registrarLoteMovimientos(tiempoParada); 
+                
+                // 4. Registrar Ubicación (asíncrono, espera el resultado y usa el uniqueId del lote)
+                await recordLocation(); 
+                
+                // 5. SOLO SI AMBOS TUVIERON ÉXITO, actualiza y guarda
+                updateCounters(); 
+                
+                // 6. Resetear el cronómetro y los valores de flujo (vuelve a 'Iniciar Parada')
+                resetCronometro();
+                
+            } catch (error) {
+                // 7. REVERSIÓN: Si falla la ubicación, eliminamos el lote recién agregado
+                if (historialRegistros.length > 0) {
+                    historialRegistros.shift(); 
+                    renderLoteRecords(); 
+                }
+                // Si falla, el cronómetro se queda detenido en el valor de la parada fallida
+                console.error('Registro cancelado debido a un error de ubicación.', error);
+                
+                // Se asegura que el botón regrese a su estado de "Detenido"
+                btnRegistroUniversal.textContent = 'Iniciar Parada';
+                btnRegistroUniversal.classList.remove('running');
+            } finally {
+                // Reactivar el botón (si no fue reseteado por resetCronometro())
+                btnRegistroUniversal.disabled = false;
+                if (!isRunning) {
+                   btnRegistroUniversal.textContent = 'Iniciar Parada'; 
+                }
+            }
+        }
+
+        function registrarLoteMovimientos(tiempoParada) {
+            
+            if (currentAscensos < 0 || currentDescensos < 0) {
+                alert('Ocurrió un error con la selección de valores de lote.');
+                return;
+            }
+            
+            const timestampObj = obtenerTimestamp();
+            const timestampDisplay = timestampObj.display;
+            const uniqueId = timestampObj.unique; 
+
+            const registroObjeto = {
+                timestamp: timestampDisplay,
+                uniqueId: uniqueId, 
+                ascensos: currentAscensos, 
+                descensos: currentDescensos, 
+                tiempoParada: tiempoParada 
+            };
+            
+            historialRegistros.unshift(registroObjeto); 
+            
+            renderLoteRecords(); 
+            
+            // Los valores globales se resetean en resetCronometro()
+        }
+
+        function renderLoteRecords() {
+            let allRecordsHtml = '';
+            
+            for (let i = 0; i < historialRegistros.length; i++) {
+                const registro = historialRegistros[i];
+                
+                allRecordsHtml += `
+                    <div class="log-entry" data-registro-id="${registro.uniqueId}">
+                        <div class="log-content">
+                            ${registro.timestamp} - 
+                            Lote - 
+                            ⬆️: ${registro.ascensos}, 
+                            ⬇️: ${registro.descensos},
+                            ⏱️: ${registro.tiempoParada}
+                        </div>
+                        <button class="btn-eliminar" onclick="eliminarRegistroLotes('${registro.uniqueId}')">
+                            ❌ Eliminar
+                        </button>
+                    </div>
+                `;
+            }
+            
+            registroList.innerHTML = allRecordsHtml;
+        }
+
+        function eliminarRegistroLotes(uniqueIdAEliminar) {
+            if (!confirm('¿Está seguro de que desea eliminar este registro de lote? Se eliminará también el registro de ubicación asociado.')) { 
+                return; 
+            }
+
+            const indiceLote = historialRegistros.findIndex(registro => registro.uniqueId === uniqueIdAEliminar);
+            const indiceUbicacion = locationRecords.findIndex(registro => registro.uniqueId === uniqueIdAEliminar);
+
+            if (indiceLote === -1) {
+                alert('Error: Registro de Lote no encontrado.');
+                return;
+            }
+            
+            // 1. Eliminar el registro de Lote
+            historialRegistros.splice(indiceLote, 1); 
+            
+            // 2. Eliminar el registro de Ubicación asociado (si existe)
+            if (indiceUbicacion !== -1) {
+                locationRecords.splice(indiceUbicacion, 1);
+                renderLocationRecordsTable();
+            }
+
+            renderLoteRecords();
+            
+            updateCounters(); 
+        }
+
+        // --- Descarga CSV ---
+        function generateLotesCsvData(filenameBase) { 
+            if (historialRegistros.length === 0) return null; 
+            const cabecera = 'Hora,Ascensos,Descensos,Tiempo_Parada(MM:SS)'; 
+            const registrosAExportar = historialRegistros.slice().reverse();
+            
+            const registrosCSV = registrosAExportar.map(reg => {
+                return `"${reg.timestamp}",${reg.ascensos},${reg.descensos},"${reg.tiempoParada || 'N/A'}"`;
+            });
+            
+            const contenidoCSV = cabecera + LINE_BREAK + registrosCSV.join(LINE_BREAK);
+            
+            return { 
+                filename: `${filenameBase}_Flujo.csv`, 
+                blob: new Blob([contenidoCSV], { type: 'text/csv;charset=utf-8;' }),
+                mimeType: 'text/csv' 
+            };
+        }
+
+        function generateLocationCsvData(filenameBase) {
+            if (locationRecords.length === 0) return null;
+            
+            const headers = "Hora,Latitud,Longitud"; 
+            
+            const csvRows = locationRecords.slice().reverse().map(r => {
+                const lat_punto = r.lat; 
+                const lon_punto = r.lon;
+                
+                return `"${r.timestamp}",${lat_punto},${lon_punto}`; 
+            });
+            
+            const data = headers + '\n' + csvRows.join('\n');
+            const blob = new Blob([data], { type: 'text/csv' });
+            return { filename: `${filenameBase}_Ubicacion.csv`, blob: blob, mimeType: 'text/csv' };
+        }
+
+        function triggerDownload(data) {
+             const a = document.createElement('a');
+            a.href = URL.createObjectURL(data.blob);
+            a.download = data.filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+        }
+
+        function descargarTodo() {
+            
+            // 1. Confirmación de final de recorrido
+            const confirmacionFinal = confirm("Solo pulsa aceptar si ya termino el recorrido. Deseas continuar?");
+            if (!confirmacionFinal) {
+                return; 
+            }
+            
+            // 2. Solicitar los tres valores 
+            const texto1 = prompt('Ingresa el valor para "Desde" (ej: "Plaza"):');
+            if (texto1 === null) { return; } 
+
+            const texto2 = prompt('Ingresa el valor para "Hasta" (ej: "Oficina"):');
+            if (texto2 === null) { return; } 
+
+            const valorRecorrido = prompt('Ingresa el "Número de Recorrido" (ej: "1"):');
+            if (valorRecorrido === null) { return; } 
+            
+            // Desactivar el botón
+            const btn = document.getElementById('descargar-todo-btn');
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Procesando...';
+            
+            // ***** FIX iOS REDIRECTION: ABRIR DROPBOX INMEDIATAMENTE EN UNA NUEVA VENTANA *****
+            if (DRIVE_FOLDER_URL) {
+                // Abrir en una nueva pestaña/ventana. Esto se ejecuta justo después de los prompts, 
+                // manteniendo el contexto de click de usuario, que es más estricto en iOS.
+                window.open(DRIVE_FOLDER_URL, '_blank');
+            } else {
+                 alert('Redirección fallida: La URL de Dropbox no está configurada. Continuando con la descarga.');
+            }
+            
+            // 3. Generar el nombre base del archivo
+            const cleanAndFormat = (text) => text.replace(/[^a-zA-Z0-9_ -]/g, '').trim().replace(/\s+/g, '_');
+            
+            const safeTexto1 = cleanAndFormat(texto1);
+            const safeTexto2 = cleanAndFormat(texto2);
+            const safeValorRecorrido = cleanAndFormat(valorRecorrido);
+
+            const filenameBase = `${safeTexto1}_a_${safeTexto2}_recorrido_${safeValorRecorrido}`;
+            
+            if (filenameBase.trim().length < 15) { 
+                alert('Descarga cancelada. El nombre de archivo generado es inválido.');
+                btn.disabled = false; btn.textContent = originalText;
+                return;
+            }
+
+            // 4. Generar los datos CSV
+            const lotesData = generateLotesCsvData(filenameBase);
+            const locationData = generateLocationCsvData(filenameBase);
+            
+            let totalDescargas = 0;
+            let archivosDescargados = [];
+
+            // 5. Iniciar descarga de Lotes (PRIMER ARCHIVO)
+            if (lotesData) {
+                triggerDownload(lotesData);
+                totalDescargas++;
+                archivosDescargados.push('Flujo de Personas');
+            }
+            
+            // --- Lógica de Finalización (Se usa en ambos caminos) ---
+            const finishDownloadProcess = () => {
+                btn.disabled = false;
+                btn.textContent = originalText;
+                
+                if (totalDescargas > 0) {
+                    alert(`Descarga de ${archivosDescargados.join(' y ')} intentada.\n\n` + 
+                          'La página de subida de Dropbox se abrió en una nueva pestaña/ventana.\n\n' +
+                          'Por favor, verifica que todos los archivos se hayan descargado y súbelos a Dropbox.\n\n' +
+                          '**IMPORTANTE**: Debes presionar el botón "Limpiar Historial de Registros" para finalizar completamente.');
+                } else {
+                    alert('No hay datos suficientes para iniciar las descargas. El historial NO será limpiado.');
+                }
+            };
+            // --- Fin de Lógica de Finalización ---
+
+            // 6. Iniciar descarga de Ubicación (SEGUNDO ARCHIVO) con delay
+            if (locationData) {
+                if (lotesData) {
+                    // Si ya se descargó un archivo, usamos setTimeout para el segundo (Fix iOS de descarga múltiple).
+                    setTimeout(() => {
+                        triggerDownload(locationData); 
+                        if (archivosDescargados.indexOf('Ubicación') === -1) {
+                            archivosDescargados.push('Ubicación');
+                        }
+                        finishDownloadProcess();
+                    }, 500); // 500ms delay 
+                } else {
+                     // Si solo hay ubicación, se descarga inmediatamente
+                    triggerDownload(locationData);
+                    totalDescargas++;
+                    archivosDescargados.push('Ubicación');
+                    finishDownloadProcess();
+                }
+                
+            } else {
+                 // 7. Si solo hay Lotes o no hay nada
+                 finishDownloadProcess();
+            }
+        }
+        
+        // --- Lógica de Ubicación ---
+
+        function recordLocation() {
+             return new Promise((resolve, reject) => { 
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            const lat = position.coords.latitude.toFixed(6); 
+                            const lon = position.coords.longitude.toFixed(6);
+                            
+                            const uniqueId = historialRegistros.length > 0 ? historialRegistros[0].uniqueId : obtenerTimestamp().unique;
+                            const timestampDisplay = historialRegistros.length > 0 ? historialRegistros[0].timestamp : obtenerTimestamp().display;
+
+                            const newRecord = { 
+                                uniqueId: uniqueId, 
+                                timestamp: timestampDisplay, 
+                                lat, 
+                                lon 
+                            };
+                            locationRecords.unshift(newRecord); 
+                            renderLocationRecordsTable(); 
+                            
+                            resolve(true); 
+                        },
+                        (error) => {
+                            alert('Error al obtener la ubicación: ' + error.message);
+                            console.error('Geolocation Error:', error);
+                            reject(error); 
+                        }
+                    );
+                } else {
+                    alert("La Geolocalización no es soportada por este navegador.");
+                    reject(new Error("Geolocation not supported.")); 
+                }
+             });
+        }
+
+        function renderLocationRecordsTable() {
+            let tableRowsHtml = '';
+            
+            for (let i = 0; i < locationRecords.length; i++) {
+                const record = locationRecords[i];
+                tableRowsHtml += `
+                    <tr>
+                        <td>${record.timestamp}</td>
+                        <td>${record.lat}</td>
+                        <td>${record.lon}</td>
+                        <td><button class="delete-btn" onclick="deleteLocationRecord('${record.uniqueId}')">Eliminar</button></td>
+                    </tr>
+                `;
+            }
+            
+            recordsBody.innerHTML = tableRowsHtml;
+            
+            const scrollContainer = document.getElementById('ubicacion-table-scroll');
+            if(scrollContainer) {
+                 scrollContainer.scrollTop = 0;
+            }
+        }
+        
+        function deleteLocationRecord(uniqueIdAEliminar) {
+            
+            const indiceUbicacion = locationRecords.findIndex(registro => registro.uniqueId === uniqueIdAEliminar);
+            
+            if (indiceUbicacion === -1) {
+                alert('Error: Registro de Ubicación no encontrado.');
+                return;
+            }
+
+            const timestampDisplay = locationRecords[indiceUbicacion].timestamp;
+            
+            if (confirm(`¿Estás seguro de que quieres eliminar el registro de Ubicación de ${timestampDisplay}? Se eliminará también el registro de lote asociado.`)) { 
+                
+                // 1. Eliminar el registro de Ubicación
+                locationRecords.splice(indiceUbicacion, 1); 
+                
+                // 2. Buscar y eliminar el registro de Lote asociado
+                const indiceLote = historialRegistros.findIndex(registro => registro.uniqueId === uniqueIdAEliminar);
+
+                if (indiceLote !== -1) {
+                    historialRegistros.splice(indiceLote, 1);
+                    renderLoteRecords(); 
+                }
+
+                // 3. Actualizar la UI de Ubicación y Contadores
+                renderLocationRecordsTable(); 
+                updateCounters(); 
+            }
+        }
+
+        // =================================================================
+        // --- Inicialización ---
+        // =================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            loadFromLocalStorage(); 
+            renderLoteRecords(); 
+            renderLocationRecordsTable(); 
+
+            updateCounters(); 
+        });
+    </script>
+
+</body>
+</html>
